@@ -22,6 +22,8 @@ import { findMentions, isNamedBy, mentionNames } from '../shared/mentions.ts';
 import type { AccountsBrowser, Aside, BranchRow, CleanedBranch, FolderCode, FolderRepo, GitPending, InspectView, McpAction, MergeProblem, PendingItem, PullRequestLink, SessionChanges, WorktreeInfo } from '../shared/protocol.ts';
 import type { AsideRunner } from './aside.ts';
 import type { Tagger } from './auto-tag.ts';
+import { candidatesFrom, type FolderPicker } from './auto-folder.ts';
+import type { AutoFolderChoice, FolderReason } from '../shared/protocol.ts';
 import type { CatalogProbe, LaunchOptions, ProcessFactory } from './claude-process.ts';
 import { desktopArchived, desktopSourceBranch } from './claude-desktop.ts';
 import type { Config } from './config.ts';
@@ -96,6 +98,11 @@ export interface SessionManagerDeps {
   autoTag?: () => boolean;
   /** Preferences.autoTagRule */
   tagRule?: () => string;
+  /** picks a new session's folder from its first message (Preferences.autoFolder); null when Claude Code is not installed */
+  folderPicker?: FolderPicker | null;
+  autoFolder?: () => boolean;
+  /** Preferences.autoFolderRule */
+  folderRule?: () => string;
   /** Preferences.remoteByDefault */
   remoteByDefault?: () => boolean;
   /** runs a command typed with "!" (see shell.ts) */
@@ -815,6 +822,17 @@ export class SessionManager {
   }
 
   // ── commands from clients ──
+  /** The folder picked from a new session's first message (Preferences.autoFolder), when it is allowed and not the fallback. */
+  private async pickFolder(options: SessionOptions, fallback: string): Promise<{ path: string; reason: FolderReason } | null> {
+    const picker = this.deps.folderPicker;
+    const message = options.text?.trim();
+    if (!options.autoFolder || options.resumeId || !message || !picker || !this.deps.autoFolder?.()) return null;
+    const candidates = candidatesFrom(await this.directories(), this.deps.config.roots);
+    const picked = await picker(message, candidates, this.deps.folderRule?.()).catch(() => null);
+    const allowed = picked && resolveAllowedDirectory(picked.path, this.roots());
+    return picked && allowed && allowed !== fallback ? { path: allowed, reason: picked.reason } : null;
+  }
+
   /**
    * A new session. `started`: what only the server sets, for a session a trigger starts (server/triggers.ts): the
    * trigger it comes from, the role it runs as, and Remote Control turned on whatever the settings say.
@@ -822,12 +840,15 @@ export class SessionManager {
   async create(options: SessionOptions, started: { trigger?: TriggerTag; role?: string; allowedTools?: string[]; restrict?: TriggerRestrict; remote?: boolean; caps?: { cost: number; minutes: number }; accountsBrowser?: AccountsBrowser; spawned?: boolean } = {}): Promise<SessionInfo> {
     if (this.stopping) throw new Error(st.sessions.stoppingNoCreate);
     if (!this.deps.spawnProcess) throw new Error(st.sessions.claudeMissing);
-    const cwd = resolveAllowedDirectory(options.cwd, this.roots());
-    if (!cwd) throw new Error(st.sessions.outsideRoots);
+    const fallback = resolveAllowedDirectory(options.cwd, this.roots());
+    if (!fallback) throw new Error(st.sessions.outsideRoots);
+    const picked = await this.pickFolder(options, fallback);
+    const cwd = picked?.path ?? fallback;
+    const chosenBy = picked?.reason ?? options.autoChosen;
     // a folder running code of its own (hooks, MCP servers, settings) needs the user's word once (see trust.ts)
     const code = folderCode(cwd);
     const trusted = this.folderTrusted(cwd, code);
-    if (!trusted && !options.trust) throw new TrustNeeded(cwd, code);
+    if (!trusted && !options.trust) throw new TrustNeeded(cwd, code, picked ? { fallback, reason: picked.reason } : undefined);
     if (!trusted && options.trust === 'folder') await this.trusted.add(cwd);
     if (options.resumeId && this.sessions.has(options.resumeId)) throw new Error(st.sessions.alreadyOpen);
     const taken = new Set([...this.sessions.values()].map((session) => session.snapshot().name));
@@ -854,6 +875,7 @@ export class SessionManager {
     // files its agent could write (one naming another repository); its worktrees are of the same repository
     info.project = projectOf(cwd);
     if (started.spawned) info.spawned = true;
+    if (chosenBy) info.autoFolder = chosenBy;
     if (started.trigger) info.trigger = started.trigger;
     if (started.role) info.role = started.role;
     if (started.allowedTools?.length) info.allowedTools = [...started.allowedTools];
@@ -869,6 +891,7 @@ export class SessionManager {
     this.sessions.set(info.id, session);
     if (!options.resumeId) this.awaitingTag.add(info.id);
     this.deps.broadcast({ t: 'session', session: session.snapshot() });
+    if (chosenBy) session.announce({ k: 'note', text: st.sessions.folderChosen(path.basename(cwd), chosenBy) });
     this.save();
     if (!this.folderCommands.has(cwd)) void this.probeFolder(cwd, !!info.untrusted);
     if (options.resumeId) {
@@ -1301,7 +1324,7 @@ export class SessionManager {
     const info = newSessionInfo({ id: randomUUID(), name: name && !taken.has(name) ? name : pickSessionName(taken), cwd, model: source.model, permissionMode: source.permissionMode }, this.now());
     Object.assign(info, {
       forkOf: conversation, introducedAs: source.introducedAs ?? source.name, context: source.context, ...(source.toldSharedBrowser ? { toldSharedBrowser: true as const } : {}), ...(source.toldChrome ? { toldChrome: true as const } : {}), ...(source.toldSecrets ? { toldSecrets: true as const } : {}),
-      ...(source.effort ? { effort: source.effort } : {}), ...(source.ultracode ? { ultracode: true } : {}), ...(source.fastMode ? { fastMode: true } : {}), ...(untrusted ? { untrusted: true } : {}), ...(source.project ? { project: source.project } : {}), ...(source.spawned ? { spawned: true as const } : {}), ...(source.tags ? { tags: [...source.tags] } : {}), ...(source.role ? { role: source.role } : {}), ...(source.allowedTools ? { allowedTools: [...source.allowedTools] } : {}), ...(source.restrict ? { restrict: source.restrict } : {}),
+      ...(source.effort ? { effort: source.effort } : {}), ...(source.ultracode ? { ultracode: true } : {}), ...(source.fastMode ? { fastMode: true } : {}), ...(untrusted ? { untrusted: true } : {}), ...(source.project ? { project: source.project } : {}), ...(source.spawned ? { spawned: true as const } : {}), ...(source.autoFolder ? { autoFolder: source.autoFolder } : {}),...(source.tags ? { tags: [...source.tags] } : {}), ...(source.role ? { role: source.role } : {}), ...(source.allowedTools ? { allowedTools: [...source.allowedTools] } : {}), ...(source.restrict ? { restrict: source.restrict } : {}),
     });
     const log = await this.openLog(info.id);
     const session = this.createSession(info, log);
@@ -1514,10 +1537,13 @@ export class SessionManager {
 export class TrustNeeded extends Error {
   readonly cwd: string;
   readonly code: FolderCode;
-  constructor(cwd: string, code: FolderCode) {
+  /** the folder was picked from the first message (Preferences.autoFolder): the one the launcher had, and how */
+  readonly auto: AutoFolderChoice | undefined;
+  constructor(cwd: string, code: FolderCode, auto?: AutoFolderChoice) {
     super(st.sessions.trustNeeded);
     this.cwd = cwd;
     this.code = code;
+    this.auto = auto;
   }
 }
 
@@ -1549,6 +1575,7 @@ function parseStoredSession(raw: unknown): StoredInfo | null {
     untrusted: raw.untrusted === true || undefined,
     project: typeof raw.project === 'string' && path.isAbsolute(raw.project) ? raw.project : undefined,
     spawned: raw.spawned === true || undefined,
+    autoFolder: raw.autoFolder === 'name' || raw.autoFolder === 'model' ? raw.autoFolder : undefined,
     queued: parseQueue(raw.queued),
     pausedUntil: typeof raw.pausedUntil === 'number' && raw.pausedUntil > 0 ? raw.pausedUntil : undefined,
     pausedCrons: typeof raw.pausedCrons === 'number' && Number.isInteger(raw.pausedCrons) && raw.pausedCrons > 0 ? raw.pausedCrons : undefined,

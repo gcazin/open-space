@@ -299,6 +299,8 @@ export const settings = {
       agentCursor: { title: 'Curseur de l’agent', hint: 'Quand un agent travaille dans un navigateur, son curseur et un liseré à sa couleur montrent où il agit.' },
       roots: { title: 'Dossiers autorisés', hint: 'Coche ceux où tu ranges tes projets.' },
       defaultFolder: { title: 'Dossier par défaut', hint: 'Maj+N lance une session dedans.' },
+      autoFolder: { title: 'Dossier automatique', hint: 'Sans dossier choisi, une nouvelle session part dans le projet dont parle son premier message (nom cité, sinon Haiku, environ 4 s et moins d’un centime).' },
+      autoFolderRule: { title: 'Consigne pour le dossier', hint: 'Comment reconnaître le projet quand son nom n’est pas cité.', placeholder: 'Si on parle d’un ticket KIIN-, c’est kiin-backend.' },
       theme: { title: 'Thème du bureau', hint: 'Le bureau et la salle de repos changent de décor, meubles compris.', options: { office: 'Bureau', space: 'Navette spatiale', tokyo: 'Tokyo néon', dungeon: 'Donjon', beach: 'Plage', pirate: 'Bateau pirate', forest: 'Cabane en forêt', cellar: 'Cave de hackers' } },
       festivals: { title: 'Fêtes', hint: 'Le bureau se décore pour Noël, Halloween, les anniversaires…' },
       officeLife: { title: 'Vie au bureau', hint: 'Ton équipe libre passe prendre un café, lire, regarder par la fenêtre.' },

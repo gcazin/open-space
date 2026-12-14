@@ -135,6 +135,7 @@ export const en: ServerDictionary = {
     alreadyOpen: 'This conversation is already open here.',
     emptyName: 'The name can’t be empty.',
     trustNeeded: 'This folder runs code of its own: confirm first.',
+    folderChosen: (folder: string, reason: 'name' | 'model') => `Folder chosen: ${folder} (${reason === 'name' ? 'cited in the message' : 'picked by Haiku'}).`,
   },
   worktree: {
     preparing: 'Getting the branch ready…',

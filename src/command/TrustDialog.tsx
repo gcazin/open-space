@@ -13,7 +13,7 @@ export function TrustDialog() {
   // trusting a folder's own code is the desktop's decision: a linked phone may only start it without (server/device-scope.ts)
   const trusts = useSessions((s) => s.device === null);
   if (!request) return null;
-  const { cwd, code } = request;
+  const { cwd, code, auto } = request;
   const words = t.composer.trust;
   return (
     <Modal title={words.title} onClose={() => answerTrust(null)} wide>
@@ -21,6 +21,7 @@ export function TrustDialog() {
         <p>
           <strong>{homeRelative(cwd)}</strong> {words.neverTrusted}
         </p>
+        {auto && <p className="cp-muted">{words.autoChosen(auto.reason)}</p>}
         {code.hooks.length > 0 && (
           <section>
             <h3>{words.hooks}</h3>
@@ -45,6 +46,7 @@ export function TrustDialog() {
         </p>
         <div className="cp-form__actions">
           <button type="button" className="cp-button" onClick={() => answerTrust(null)}>{words.cancel}</button>
+          {auto && <button type="button" className="cp-button" onClick={() => answerTrust('fallback')}>{words.startFallback(homeRelative(auto.fallback))}</button>}
           {trusts && <button type="button" className="cp-button" onClick={() => answerTrust('folder')}>{words.trustFolder}</button>}
           <button type="button" className="cp-button" data-variant="primary" data-autofocus onClick={() => answerTrust('restricted')}>{words.startRestricted}</button>
         </div>

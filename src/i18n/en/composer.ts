@@ -87,6 +87,7 @@ export const composer: Dictionary['composer'] = {
     model: 'Model',
     permissions: 'Permissions',
     start: 'Start',
+    autoFolder: (folder: string) => `Auto (else ${folder})`,
   },
   folderPicker: {
     title: 'Session folder (leave empty for your default folder)',
@@ -201,5 +202,7 @@ export const composer: Dictionary['composer'] = {
     cancel: 'Cancel',
     trustFolder: 'I trust it',
     startRestricted: 'Start without its settings',
+    autoChosen: (reason: 'name' | 'model') => `Picked automatically: ${reason === 'name' ? 'cited in your message' : 'picked by Haiku from your message'}.`,
+    startFallback: (folder: string) => `Start in ${folder}`,
   },
 };

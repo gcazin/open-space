@@ -22,6 +22,17 @@ interface Kept { value: string; at: number }
  */
 export interface KeyPlace { name: string; project: string; trigger: boolean; untrusted: boolean }
 
+/** Where a session stands, as SessionManager.placeOf tells it. */
+export interface SessionPlace { name: string; cwd: string; project?: string; trigger: boolean; untrusted: boolean; spawned: boolean; autoFolder?: boolean }
+
+/**
+ * A session's place for the vault. One an agent or a program started (spawned), or whose folder was picked from its
+ * first message and not by the user (autoFolder), gets the box every time, like one of a folder not trusted.
+ */
+export function keyPlaceFrom(place: SessionPlace, projectOf: (cwd: string) => string): KeyPlace {
+  return { name: place.name, project: place.project ?? projectOf(place.cwd), trigger: place.trigger, untrusted: place.untrusted || place.spawned || !!place.autoFolder };
+}
+
 /** What the user answered in a box: the keys of the vault they hand over, and whether their project may have them without asking from now on. */
 export interface KeyConsent { stored: readonly string[]; always: boolean }
 

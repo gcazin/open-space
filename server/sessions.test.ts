@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
-import type { AccountsBrowser, GitPending, PullRequestLink, ServerMessage, SessionInfo } from '../shared/protocol.ts';
+import type { AccountsBrowser, FolderReason, GitPending, PullRequestLink, ServerMessage, SessionInfo } from '../shared/protocol.ts';
+import type { Candidate, FolderPicker } from './auto-folder.ts';
 import type { CatalogProbe, ElicitationAnswer, LaunchOptions, PermissionAnswer, ProcessFactory, ProcessHandle, ProcessHandlers } from './claude-process.ts';
 import type { Config } from './config.ts';
 import { asJson } from './json.ts';
@@ -13,7 +14,7 @@ import { projectFolder } from './conversations.ts';
 import { ATTACHMENT_NAME } from './attachments.ts';
 import { saveUpload } from './uploads.ts';
 import { SecretStore } from './secrets.ts';
-import { SessionManager, type SessionManagerDeps } from './sessions.ts';
+import { SessionManager, TrustNeeded, type SessionManagerDeps } from './sessions.ts';
 import { browserMcpConfig } from './browser.ts';
 
 /** A scripted stand-in for the claude process: the tests feed it captured lines and watch what the session writes back. */
@@ -982,6 +983,114 @@ describe('what a session leaves pending', () => {
     turn(processes[0], id);
     await until(() => find(id).state === 'wait');
     assert.deepEqual(read, []);
+    await manager.shutdown();
+  });
+});
+
+describe('automatic folder', () => {
+  const picking = (answer: (candidates: readonly Candidate[]) => { path: string; reason: FolderReason } | null, enabled = true) => {
+    const asked: string[] = [];
+    const folderPicker: FolderPicker = async (message, candidates) => { asked.push(message); return answer(candidates); };
+    return { asked, deps: { folderPicker, autoFolder: () => enabled, folderRule: () => '' } };
+  };
+  const chosenFolder = () => {
+    const folder = path.join(root, `project-auto-${++counter}`);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, 'package.json'), '{}');
+    return realpathSync(folder);
+  };
+  const notes = (messages: ServerMessage[], id: string) => messages.flatMap((m) => (m.t === 'ev' && m.sessionId === id && m.ev.k === 'note' ? [m.ev.text] : []));
+
+  it('starts in the folder the picker chose and says why', async () => {
+    const folder = chosenFolder();
+    const pick = picking(() => ({ path: folder, reason: 'name' }));
+    const { manager, messages, find } = setup({}, undefined, undefined, path.join(base, 'no-home'), undefined, pick.deps);
+    await manager.init();
+    const { id } = await manager.create({ cwd: projectA(), text: `corrige ${path.basename(folder)}`, autoFolder: true });
+    assert.equal(find(id).cwd, folder);
+    assert.equal(find(id).autoFolder, 'name');
+    assert.ok(notes(messages, id).some((text) => text.includes(path.basename(folder))));
+    await manager.shutdown();
+  });
+
+  it('keeps the fallback folder when the picker finds nothing or the setting is off', async () => {
+    const none = picking(() => null);
+    const first = setup({}, undefined, undefined, path.join(base, 'no-home'), undefined, none.deps);
+    await first.manager.init();
+    const kept = await first.manager.create({ cwd: projectA(), text: 'bonjour', autoFolder: true });
+    assert.equal(kept.cwd, realpathSync(projectA()));
+    assert.equal(kept.autoFolder, undefined);
+    assert.deepEqual(notes(first.messages, kept.id), []);
+    await first.manager.shutdown();
+
+    const folder = chosenFolder();
+    const off = picking(() => ({ path: folder, reason: 'model' }), false);
+    const second = setup({}, undefined, undefined, path.join(base, 'no-home'), undefined, off.deps);
+    await second.manager.init();
+    const unchanged = await second.manager.create({ cwd: projectA(), text: 'corrige', autoFolder: true });
+    assert.equal(unchanged.cwd, realpathSync(projectA()));
+    assert.deepEqual(off.asked, []);
+    await second.manager.shutdown();
+  });
+
+  it('ignores autoFolder without a first message', async () => {
+    const pick = picking(() => null);
+    const { manager } = setup({}, undefined, undefined, path.join(base, 'no-home'), undefined, pick.deps);
+    await manager.init();
+    await manager.create({ cwd: projectA(), autoFolder: true });
+    await manager.create({ cwd: projectA(), text: '   ', autoFolder: true });
+    assert.deepEqual(pick.asked, []);
+    await manager.shutdown();
+  });
+
+  it('refuses a picked folder outside the roots', async () => {
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'elsewhere-'));
+    const pick = picking(() => ({ path: outside, reason: 'model' }));
+    const { manager } = setup({}, undefined, undefined, path.join(base, 'no-home'), undefined, pick.deps);
+    await manager.init();
+    const info = await manager.create({ cwd: projectA(), text: 'corrige', autoFolder: true });
+    assert.equal(info.cwd, realpathSync(projectA()));
+    assert.equal(info.autoFolder, undefined);
+    await manager.shutdown();
+  });
+
+  it('asks for trust with the fallback and the reason', async () => {
+    const folder = chosenFolder();
+    writeFileSync(path.join(folder, '.mcp.json'), JSON.stringify({ mcpServers: { tool: { command: 'tool' } } }));
+    const pick = picking(() => ({ path: folder, reason: 'model' }));
+    const { manager } = setup({}, path.join(base, `data-auto-${++counter}`), undefined, path.join(base, 'no-home'), undefined, pick.deps);
+    await manager.init();
+    await assert.rejects(manager.create({ cwd: projectA(), text: 'corrige', autoFolder: true }), (error: unknown) => {
+      assert.ok(error instanceof TrustNeeded);
+      assert.equal(error.cwd, folder);
+      assert.deepEqual(error.auto, { fallback: realpathSync(projectA()), reason: 'model' });
+      return true;
+    });
+    await manager.shutdown();
+  });
+
+  it('starts nothing when Open Space stops while the folder is being picked', async () => {
+    const folder = chosenFolder();
+    let answer = (_choice: { path: string; reason: FolderReason } | null) => {};
+    const folderPicker: FolderPicker = () => new Promise((resolve) => { answer = resolve; });
+    const { manager, processes } = setup({}, undefined, undefined, path.join(base, 'no-home'), undefined, { folderPicker, autoFolder: () => true });
+    await manager.init();
+    const creating = manager.create({ cwd: projectA(), text: 'corrige', autoFolder: true });
+    await until(() => answer.length === 1);
+    await manager.shutdown();
+    answer({ path: folder, reason: 'model' });
+    await assert.rejects(creating, /arrête/);
+    assert.equal(manager.list().length, 0);
+    assert.equal(processes.length, 0);
+  });
+
+  it('marks a session started from an approved automatic choice', async () => {
+    const folder = chosenFolder();
+    const { manager, messages } = setup({}, undefined, undefined, path.join(base, 'no-home'));
+    await manager.init();
+    const info = await manager.create({ cwd: folder, text: 'corrige', trust: 'folder', autoChosen: 'name' });
+    assert.equal(info.autoFolder, 'name');
+    assert.ok(notes(messages, info.id).some((text) => text.includes(path.basename(folder))));
     await manager.shutdown();
   });
 });
@@ -2494,6 +2603,20 @@ describe('the project of a session, for its keys', () => {
     const spawned = await manager.create({ cwd: projectA(), model: 'haiku' }, { spawned: true });
     assert.equal(manager.placeOf(spawned.id)?.spawned, true, 'started through the MCP');
     await manager.shutdown();
+  });
+
+  it('keeps a folder chosen automatically across a restart', async () => {
+    const dataDir = path.join(base, `data-auto-place-${++counter}`);
+    const first = setup({}, dataDir);
+    await first.manager.init();
+    const session = await first.manager.create({ cwd: projectA(), model: 'haiku', autoChosen: 'model' });
+    assert.equal(first.manager.placeOf(session.id)?.autoFolder, true);
+    await first.manager.shutdown();
+    const second = setup({}, dataDir);
+    await second.manager.init();
+    assert.equal(second.find(session.id).autoFolder, 'model');
+    assert.equal(second.manager.placeOf(session.id)?.autoFolder, true);
+    await second.manager.shutdown();
   });
 });
 

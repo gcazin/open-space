@@ -47,6 +47,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   idleCompact: 0,
   autoTag: false,
   autoTagRule: '',
+  autoFolder: false,
+  autoFolderRule: '',
   remoteByDefault: false,
   phoneAccess: false,
   // a settings file from before them has none: these
@@ -80,7 +82,7 @@ export function parsePreferences(raw: unknown, home = os.homedir()): Partial<Pre
   if (typeof raw.notifications === 'boolean') found.notifications = raw.notifications;
   if (typeof raw.festivals === 'boolean') found.festivals = raw.festivals;
   if (typeof raw.officeLife === 'boolean') found.officeLife = raw.officeLife;
-  for (const key of ['copyOnSelect', 'autoPip', 'agentCursor', 'timestamps', 'turnDuration', 'detailedActions', 'promptSuggestions', 'reduceMotion', 'autoTag', 'remoteByDefault', 'phoneAccess', 'tagColors', 'terminalThread', 'hideNames', 'automataPaused', 'accountFallback', 'cacheTimer'] as const) if (typeof raw[key] === 'boolean') found[key] = raw[key];
+  for (const key of ['copyOnSelect', 'autoPip', 'agentCursor', 'timestamps', 'turnDuration', 'detailedActions', 'promptSuggestions', 'reduceMotion', 'autoTag', 'autoFolder', 'remoteByDefault', 'phoneAccess', 'tagColors', 'terminalThread', 'hideNames', 'automataPaused', 'accountFallback', 'cacheTimer'] as const) if (typeof raw[key] === 'boolean') found[key] = raw[key];
   if (raw.effort === '' || EFFORTS.some((effort) => effort === raw.effort)) found.effort = raw.effort as Preferences['effort'];
   if (RUN_PERMISSION_MINUTES.some((minutes) => minutes === raw.runPermissionMinutes)) found.runPermissionMinutes = raw.runPermissionMinutes as number;
   if (IDLE_COMPACT_MINUTES.some((minutes) => minutes === raw.idleCompact)) found.idleCompact = raw.idleCompact as number;
@@ -116,6 +118,7 @@ export function parsePreferences(raw: unknown, home = os.homedir()): Partial<Pre
   if (isPermissionMode(raw.permissionMode)) found.permissionMode = raw.permissionMode;
   if (typeof raw.agentNote === 'string') found.agentNote = raw.agentNote.trim().slice(0, MAX_AGENT_NOTE);
   if (typeof raw.autoTagRule === 'string') found.autoTagRule = raw.autoTagRule.trim().slice(0, MAX_TAG_RULE);
+  if (typeof raw.autoFolderRule === 'string') found.autoFolderRule = raw.autoFolderRule.trim().slice(0, MAX_TAG_RULE);
   if (isRoomTheme(raw.theme)) found.theme = raw.theme;
   const pet = parsePet(raw.pet);
   if (pet) found.pet = pet;

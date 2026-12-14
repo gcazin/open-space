@@ -9,6 +9,14 @@ const folder = mkdtempSync(path.join(os.tmpdir(), 'office-settings-'));
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10 }));
 
 describe('settings', () => {
+  it('reads autoFolder and its rule, defaulting to off and empty', () => {
+    assert.equal(DEFAULT_PREFERENCES.autoFolder, false);
+    assert.equal(DEFAULT_PREFERENCES.autoFolderRule, '');
+    assert.deepEqual(parsePreferences({ autoFolder: true, autoFolderRule: '  KIIN- = kiin-backend  ' }), { autoFolder: true, autoFolderRule: 'KIIN- = kiin-backend' });
+    assert.deepEqual(parsePreferences({ autoFolder: 'yes', autoFolderRule: 3 }), {});
+    assert.equal(parsePreferences({ autoFolderRule: 'x'.repeat(500) }).autoFolderRule?.length, 300);
+  });
+
   it('keeps only what is valid from the page: absolute folders, known modes, a short note', () => {
     assert.deepEqual(parsePreferences({ roots: ['~/radar', '~'] }, '/home/me'), { roots: [path.resolve('/home/me/radar'), path.resolve('/home/me')] });
     assert.deepEqual(parsePreferences({ roots: ['/a/b', 'relative', '/a/b/', 3], permissionMode: 'bypassPermissions', model: 'opus; rm -rf', agentNote: ` ${'x'.repeat(700)} `, festivals: 'yes' }), {

@@ -382,6 +382,8 @@ export interface SessionInfo {
   project?: string;
   /** started by an agent or another program through the MCP (create_session): handed no saved key without asking */
   spawned?: true;
+  /** its folder was chosen from its first message, not by the user (Preferences.autoFolder): handed no saved key without asking */
+  autoFolder?: FolderReason;
   /** sub-agents currently working, oldest first */
   subagents: SubagentInfo[];
   /** commands it left running in the background, oldest first; absent when none */
@@ -556,6 +558,11 @@ export type PermissionDecision = 'allow' | 'deny' | 'always';
 /** An event as stored in the session log. */
 export interface LoggedEvent { seq: number; at: number; ev: OfficeEvent }
 
+/** How a new session's folder was chosen from its first message (Preferences.autoFolder): a project's name cited in it, or Haiku. */
+export type FolderReason = 'name' | 'model';
+/** A folder picked that way which needs the user's trust: the folder the launcher had, and how this one was picked. */
+export interface AutoFolderChoice { fallback: string; reason: FolderReason }
+
 export interface SessionOptions {
   /** absolute path, must be inside one of the configured roots */
   cwd: string;
@@ -580,6 +587,10 @@ export interface SessionOptions {
   isolate?: { base?: string };
   /** the Claude account it runs on; absent: Preferences.defaultAccount */
   account?: string;
+  /** `cwd` is only the fallback: the server picks the folder from `text` when Preferences.autoFolder is on */
+  autoFolder?: boolean;
+  /** `cwd` was picked that way and the user approved it in the trust dialog: the session is marked as such */
+  autoChosen?: FolderReason;
 }
 
 /** A Claude Code conversation found on disk for a folder, that a new session can go on with. updatedAt: ms. */
@@ -617,6 +628,10 @@ export interface Preferences {
   autoTag: boolean;
   /** the user's own rule for that tag ("the ticket key when there is one"), given to the model ('' : none) */
   autoTagRule: string;
+  /** a new session left without a folder starts in the project its first message is about (server/auto-folder.ts) */
+  autoFolder: boolean;
+  /** the user's own rule for that choice ("KIIN- is kiin-backend"), given to the model ('' : none) */
+  autoFolderRule: string;
   /** Remote Control turned on for each new session, as long as live slots are left (server/sessions.ts) */
   remoteByDefault: boolean;
   /** the bridge also answers on this computer's Tailscale address, for the phone (server/index.ts applyPhoneAccess); never changed by a session */
@@ -1060,7 +1075,7 @@ export type ServerMessage =
   /** whether the server holds this device's subscription now: to that device only */
   | { t: 'push'; on: boolean }
   /** a session asked for in a folder that runs code of its own and was never trusted: the user decides (SessionOptions.trust) */
-  | { t: 'trustNeeded'; cwd: string; code: FolderCode }
+  | { t: 'trustNeeded'; cwd: string; code: FolderCode; auto?: AutoFolderChoice }
   /** the settings changed (from any tab); `roots`: the folders in effect */
   | { t: 'preferences'; preferences: Preferences; roots: string[]; onboarded: boolean; claudeDefaults: ClaudeDefaults }
   | { t: 'rootSuggestions'; suggestions: RootSuggestion[] }

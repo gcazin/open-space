@@ -147,6 +147,14 @@ function parseOptions(raw: unknown): SessionOptions | null {
     if (typeof options.account !== 'string' || !ACCOUNT_ID.test(options.account)) return null;
     result.account = options.account;
   }
+  if (options.autoFolder !== undefined) {
+    if (typeof options.autoFolder !== 'boolean') return null;
+    result.autoFolder = options.autoFolder;
+  }
+  if (options.autoChosen !== undefined) {
+    if (options.autoChosen !== 'name' && options.autoChosen !== 'model') return null;
+    result.autoChosen = options.autoChosen;
+  }
   return result;
 }
 

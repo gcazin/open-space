@@ -206,7 +206,7 @@ export class Session {
 
   get id() { return this.info.id; }
   /** what the vault needs to know of it, read without a snapshot (server/secrets.ts KeyPlace) */
-  get keyPlace() { return { name: this.info.name, cwd: this.info.cwd, project: this.info.project, trigger: !!this.info.trigger, untrusted: !!this.info.untrusted, spawned: !!this.info.spawned }; }
+  get keyPlace() { return { name: this.info.name, cwd: this.info.cwd, project: this.info.project, trigger: !!this.info.trigger, untrusted: !!this.info.untrusted, spawned: !!this.info.spawned, autoFolder: !!this.info.autoFolder }; }
   get alive() { return !!this.process?.alive; }
   /** its process is alive but asked to go, having waited long enough: it no longer counts against the limit */
   get leaving() { return !!this.process?.alive && this.stopRequest?.reason === 'idle'; }

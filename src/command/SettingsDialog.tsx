@@ -59,7 +59,7 @@ const LAYOUT: Readonly<Partial<Record<SettingsSection, readonly (readonly [Group
     ['reasoning', ['thinking', 'outputStyle', 'responseLanguage', 'promptSuggestions']], ['autonomy', ['autoCompact', 'idleCompact', 'autoContinue', 'autoModeInPlan']],
     ['workflows', ['workflows', 'ultracodeKeyword', 'workflowSize']], ['together', ['inbound', 'artifacts']],
   ],
-  folders: [['places', ['roots', 'defaultFolder']], ['files', ['journalFolder']]],
+  folders: [['places', ['roots', 'defaultFolder', 'autoFolder', 'autoFolderRule']], ['files', ['journalFolder']]],
   // what Open Space looks like: the windows, then the room and its people
   office: [['appearance', ['windowStyle', 'threadFont', 'terminalThread', 'tagColors', 'reduceMotion']], ['life', ['theme', 'festivals', 'officeLife', 'hideNames', 'previewFestival', 'previewHour']], ['crew', ['crew']]],
   // what starts sessions without the user at the keyboard, and the chat bots and programs that reach Open Space (body())
@@ -474,6 +474,16 @@ function SettingsEditor() {
           <select aria-labelledby={`setting-${id}-title`} value={draft.roots.includes(draft.defaultFolder) ? draft.defaultFolder : draft.roots[0]} onChange={(e) => change({ defaultFolder: e.target.value })} disabled={draft.roots.length < 2}>
             {draft.roots.map((root) => <option key={root} value={root}>{homeRelative(root)}</option>)}
           </select>
+        </Row>
+      );
+      case 'autoFolder': return (
+        <Row key={id} id={id} flash={flash} icon={<FolderIcon />} title={rows.autoFolder.title} hint={rows.autoFolder.hint}>
+          <Switch checked={draft.autoFolder} onChange={(autoFolder) => change({ autoFolder })} label={rows.autoFolder.title} />
+        </Row>
+      );
+      case 'autoFolderRule': return !draft.autoFolder ? null : (
+        <Row key={id} id={id} flash={flash} wide icon={<FolderIcon />} title={rows.autoFolderRule.title} hint={rows.autoFolderRule.hint}>
+          <textarea aria-labelledby={`setting-${id}-title`} rows={2} maxLength={300} value={draft.autoFolderRule} onChange={(e) => change({ autoFolderRule: e.target.value })} placeholder={rows.autoFolderRule.placeholder} />
         </Row>
       );
       case 'theme': return (

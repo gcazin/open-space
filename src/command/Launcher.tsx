@@ -5,6 +5,7 @@ import { useDefaultAccount } from './Accounts.tsx';
 import { defaultFolder, folderName, formatAge, homeRelative } from '../lib/format.ts';
 import { availability, stillFree } from '../state/availability.ts';
 import { useProjects } from '../state/useProjects.ts';
+import { launchFolderOptions } from '../state/launch-folder.ts';
 import { useSessions } from '../state/sessions.ts';
 import { LAUNCHER_DRAFT, readDraft, writeDraft } from '../state/drafts.ts';
 import { branchPreview, isolationOffer, occupants } from '../state/worktrees.ts';
@@ -129,9 +130,10 @@ export function Launcher({ onClose, replacing }: { onClose?: () => void; replaci
     const message = text.trim();
     const images = attachments.uploads;
     const files = attachments.files;
-    const isolate = isolated ? { isolate: startBase && startBase !== repo?.branch ? { base: startBase } : {} } : {};
+    const auto = launchFolderOptions({ autoSetting: preferences.autoFolder, folderTyped: folder, headerProject: project ?? '', resuming, message });
+    const isolate = isolated && !auto.autoFolder ? { isolate: startBase && startBase !== repo?.branch ? { base: startBase } : {} } : {};
     // the text and the pictures stay when they could not leave (too long, not connected)
-    if (!createSession({ cwd, model, ...(effort ? { effort } : {}), ...(ultracode ? { ultracode } : {}), ...(fastMode ? { fastMode } : {}), permissionMode, ...(person ? { name: person } : {}), ...(message ? { text: message } : {}), ...(images.length ? { images } : {}), ...(files.length ? { files } : {}), ...(resuming && resumeId ? { resumeId } : {}), ...isolate, account: account ?? defaultAccount })) return;
+    if (!createSession({ cwd, model, ...(effort ? { effort } : {}), ...(ultracode ? { ultracode } : {}), ...(fastMode ? { fastMode } : {}), permissionMode, ...(person ? { name: person } : {}), ...(message ? { text: message } : {}), ...(images.length ? { images } : {}), ...(files.length ? { files } : {}), ...(resuming && resumeId ? { resumeId } : {}), ...isolate, ...auto, account: account ?? defaultAccount })) return;
     setText('');
     attachments.clear();
     setResumeId(null);
@@ -246,7 +248,7 @@ export function Launcher({ onClose, replacing }: { onClose?: () => void; replaci
         <div className="cp-launcher__options">
           {people.length > 0 && <PersonPicker people={people} chosen={person} onChoose={setAsked} />}
           <TuneMenu tuning={{ model, effort, ultracode, fastMode, permissionMode }} cwd={cwd} onChange={tune} isolation={canIsolate ? { isolated, onChange: chooseIsolated } : undefined} account={{ id: account ?? defaultAccount, onChange: setAccount }} compact />
-          <FolderPicker directories={directories} value={folder} onChange={setFolder} placeholder={homeRelative(startFolder)} />
+          <FolderPicker directories={directories} value={folder} onChange={setFolder} placeholder={preferences.autoFolder && !project && !resuming ? words.autoFolder(homeRelative(startFolder)) : homeRelative(startFolder)} />
           <AttachButton attachments={attachments} className="cp-icon-button cp-launcher__attach" />
           <button type="submit" className="cp-launcher__send" disabled={!ready}><span className="cp-launcher__send-label">{resuming ? words.resume : words.start}</span><SendIcon /></button>
         </div>

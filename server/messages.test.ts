@@ -60,6 +60,10 @@ describe('parseClientMessage', () => {
     assert.deepEqual(parseClientMessage({ t: 'create', options: { cwd: '/a/b', model: 'haiku', permissionMode: 'plan', name: 'Zoé', text: '/kit:new' } }),
       { t: 'create', options: { cwd: '/a/b', model: 'haiku', permissionMode: 'plan', name: 'Zoé', text: '/kit:new' } });
     assert.deepEqual(parseClientMessage({ t: 'create', options: { cwd: '/a', effort: 'max', ultracode: true } }), { t: 'create', options: { cwd: '/a', effort: 'max', ultracode: true } });
+    assert.deepEqual(parseClientMessage({ t: 'create', options: { cwd: '/a', text: 'hi', autoFolder: true } }), { t: 'create', options: { cwd: '/a', text: 'hi', autoFolder: true } });
+    assert.deepEqual(parseClientMessage({ t: 'create', options: { cwd: '/a', trust: 'folder', autoChosen: 'model' } }), { t: 'create', options: { cwd: '/a', trust: 'folder', autoChosen: 'model' } });
+    assert.equal(parseClientMessage({ t: 'create', options: { cwd: '/a', autoFolder: 'yes' } }), null);
+    assert.equal(parseClientMessage({ t: 'create', options: { cwd: '/a', autoChosen: 'user' } }), null);
     assert.equal(parseClientMessage({ t: 'create', options: { cwd: '/a', effort: 'turbo' } }), null);
     assert.equal(parseClientMessage({ t: 'create', options: { cwd: '/a', ultracode: 1 } }), null);
     assert.deepEqual(parseClientMessage({ t: 'create', options: { cwd: '/a', fastMode: true } }), { t: 'create', options: { cwd: '/a', fastMode: true } });

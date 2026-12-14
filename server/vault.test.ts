@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import type { KeysCard } from '../shared/secrets.ts';
 import { KeyFile } from './key-file.ts';
 import { parseClientMessage } from './messages.ts';
-import { answerSecrets, SecretStore, type KeyPlace, type SecretsApiDeps } from './secrets.ts';
+import { answerSecrets, keyPlaceFrom, SecretStore, type KeyPlace, type SecretsApiDeps } from './secrets.ts';
 import { migrateShelf, pruneShelf, readVaultOwners, Vault, VaultShelf, writeVaultOwners, type Cipher } from './vault.ts';
 import { projectOf } from './worktrees.ts';
 
@@ -105,6 +105,23 @@ describe('the keys of a session with a vault', () => {
     const memory = storeWith(null, { s: {} });
     assert.deepEqual(memory.give('s', [{ name: 'A', value: 'aaaa', scope: 'project' }]), ['A']);
     assert.equal(memory.scopeOf('s', 'A'), 'session', 'no vault: kept in memory, as before');
+  });
+
+  it('treats a session in an automatically chosen folder like one of a folder not trusted', async () => {
+    const vault = await Vault.open(vaultFile(), cipher, 'keychain');
+    vault.set('KEY', { kind: 'all' }, 'k-123456');
+    vault.allow(vault.list()[0].id, '/repo/app');
+    const session = { name: 's', cwd: '/repo/app', project: '/repo/app', trigger: false, untrusted: false, spawned: false };
+    assert.equal(keyPlaceFrom(session, projectOf).untrusted, false);
+    const place = keyPlaceFrom({ ...session, autoFolder: true }, projectOf);
+    assert.equal(place.untrusted, true);
+    const store = new SecretStore(() => {}, Date.now, { vault, place: () => place });
+    assert.deepEqual(store.offer('s', ['KEY']), { silent: [], stored: [{ name: 'KEY', scope: 'all' }], missing: [] }, 'the box, even in an allowed project');
+    store.give('s', [], { stored: ['KEY'], always: true });
+    assert.equal(store.get('s', 'KEY'), 'k-123456', 'given this time');
+    const fresh = new SecretStore(() => {}, Date.now, { vault, place: () => keyPlaceFrom({ ...session, project: '/repo/other', autoFolder: true }, projectOf) });
+    fresh.give('s', [], { stored: ['KEY'], always: true });
+    assert.equal(vault.lookup('KEY', '/repo/other')?.allowed, false, '"always" is never kept for it');
   });
 
   it('hands a saved key without asking only once its project is allowed, never to a folder not trusted nor by scope to a trigger’s run', async () => {

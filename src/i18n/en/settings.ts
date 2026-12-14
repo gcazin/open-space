@@ -293,6 +293,8 @@ export const settings: Dictionary['settings'] = {
       agentCursor: { title: 'Agent’s cursor', hint: 'When an agent works in a browser, its cursor and an outline in its colour show where it acts.' },
       roots: { title: 'Allowed folders', hint: 'Check the ones where you keep your projects.' },
       defaultFolder: { title: 'Default folder', hint: 'Shift+N starts a session in it.' },
+      autoFolder: { title: 'Automatic folder', hint: 'Without a folder picked, a new session starts in the project its first message is about (name cited, else Haiku, about 4 s and less than a cent).' },
+      autoFolderRule: { title: 'Rule for the folder', hint: 'How to tell the project when its name is not cited.', placeholder: 'A KIIN- ticket is kiin-backend.' },
       theme: { title: 'Office theme', hint: 'The office and the break room get a new setting, furniture included.', options: { office: 'Office', space: 'Space shuttle', tokyo: 'Neon Tokyo', dungeon: 'Dungeon', beach: 'Beach', pirate: 'Pirate ship', forest: 'Treehouse', cellar: 'Hacker cellar' } },
       festivals: { title: 'Holidays', hint: 'The office dresses up for Christmas, Halloween, birthdays…' },
       officeLife: { title: 'Office life', hint: 'Your free crew drops by for a coffee, a book, a look out of the window.' },

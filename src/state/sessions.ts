@@ -27,7 +27,8 @@ import { DEFAULT_PET } from '../../shared/pets.ts';
 import { startTrip, type PetTrip } from '../room/pet-trip.ts';
 import type { Look } from '../../shared/look.ts';
 import { MAX_SERVER_LOG } from '../../shared/protocol.ts';
-import type { AccountInfo, AppUpdate, Aside, BranchRow, FolderRepo, LogEntry, ClaudeAccount, ClaudeInfo, ClaudeUpdate, ClientMessage, ForgeStatus, Note, NoteFile, NoteMatch, Preferences, RootSuggestion, Conversation, CrewMember, FolderCode, ImageUpload, ContextUsage, InspectView, LoggedEvent, McpServer, UsageReport, PermissionDecision, SearchHit, Quota, ServerMessage, SessionChanges, SessionInfo, SessionOptions, SlashCommand, ModelChoice } from '../../shared/protocol.ts';
+import { trustAnswer } from './launch-folder.ts';
+import type { AccountInfo, AppUpdate, Aside, AutoFolderChoice, BranchRow, FolderRepo, LogEntry, ClaudeAccount, ClaudeInfo, ClaudeUpdate, ClientMessage, ForgeStatus, Note, NoteFile, NoteMatch, Preferences, RootSuggestion, Conversation, CrewMember, FolderCode, ImageUpload, ContextUsage, InspectView, LoggedEvent, McpServer, UsageReport, PermissionDecision, SearchHit, Quota, ServerMessage, SessionChanges, SessionInfo, SessionOptions, SlashCommand, ModelChoice } from '../../shared/protocol.ts';
 import type { CostReport } from '../../shared/usage.ts';
 import { chime, errorChime, sampleChime } from '../lib/chime.ts';
 import { readPreference, writePreference } from '../lib/preferences.ts';
@@ -275,7 +276,7 @@ export interface CommandPostState {
   /** what the search palette's field starts with ("/" for the commands) */
   paletteQuery: string;
   /** a session asked for in a folder that runs code of its own and was never trusted, waiting for the user's answer */
-  trustRequest: { cwd: string; code: FolderCode; options: SessionOptions } | null;
+  trustRequest: { cwd: string; code: FolderCode; options: SessionOptions; auto?: AutoFolderChoice } | null;
   /** the search bar of the open session's thread */
   searchOpen: boolean;
   /** what the thread's search bar starts with (a match picked in the search palette), '' for nothing */
@@ -447,7 +448,7 @@ export interface CommandPostState {
   /** opens a terminal on the computer, in the folder of the session (the server finds it); without one, in the default folder */
   openTerminal: (sessionId?: string | null) => void;
   /** the user's answer to `trustRequest`: trust the folder, run without its settings, or give up (null) */
-  answerTrust: (choice: 'folder' | 'restricted' | null) => void;
+  answerTrust: (choice: 'folder' | 'restricted' | 'fallback' | null) => void;
   /** a message to a session, with the pictures attached to it */
   sendText: (sessionId: string, text: string, images?: ImageUpload[], files?: string[]) => boolean;
   answerPermission: (sessionId: string, requestId: string, decision: PermissionDecision) => boolean;
@@ -568,7 +569,7 @@ export const useSessions = create<CommandPostState>(deferring((set, get) => ({
   petTrip: startTrip(Date.now()),
   // the server's setting, given with its hello
   // the server's settings, given with its hello
-  preferences: { notifications: true, roots: [], defaultFolder: '', model: '', permissionMode: 'auto', agentNote: '', festivals: true, officeLife: true, theme: 'office', pet: DEFAULT_PET, journalFolder: '', favoriteNotes: [], automataFolder: '', hooksAddress: '', copyOnSelect: false, autoPip: true, agentCursor: true, effort: '', claude: {}, timeFormat: 'auto', timestamps: false, turnDuration: true, detailedActions: false, promptSuggestions: true, reduceMotion: false, windowStyle: 'classic', threadFont: 'ui', terminalThread: false, tagColors: false, idleCompact: 0, isolate: 'busy', accountsBrowser: 'shared', keptSites: [], defaultAccount: '', accountFallback: true, automataAccount: '', autoTag: false, autoTagRule: '', remoteByDefault: false, phoneAccess: false, devicePermissions: DEFAULT_DEVICE_PERMISSIONS, pushDetail: DEFAULT_PUSH_DETAIL, automataPaused: false, runPermissionMinutes: 10, ...CACHE_PREFERENCES },
+  preferences: { notifications: true, roots: [], defaultFolder: '', model: '', permissionMode: 'auto', agentNote: '', festivals: true, officeLife: true, theme: 'office', pet: DEFAULT_PET, journalFolder: '', favoriteNotes: [], automataFolder: '', hooksAddress: '', copyOnSelect: false, autoPip: true, agentCursor: true, effort: '', claude: {}, timeFormat: 'auto', timestamps: false, turnDuration: true, detailedActions: false, promptSuggestions: true, reduceMotion: false, windowStyle: 'classic', threadFont: 'ui', terminalThread: false, tagColors: false, idleCompact: 0, isolate: 'busy', accountsBrowser: 'shared', keptSites: [], defaultAccount: '', accountFallback: true, automataAccount: '', autoTag: false, autoTagRule: '', autoFolder: false, autoFolderRule: '', remoteByDefault: false, phoneAccess: false, devicePermissions: DEFAULT_DEVICE_PERMISSIONS, pushDetail: DEFAULT_PUSH_DETAIL, automataPaused: false, runPermissionMinutes: 10, ...CACHE_PREFERENCES },
   onboarded: true,
   language: initialLanguage,
   rootsLocked: false,
@@ -677,7 +678,7 @@ export const useSessions = create<CommandPostState>(deferring((set, get) => ({
       case 'rootSuggestions': set({ rootSuggestions: message.suggestions }); break;
       case 'terminals': set({ terminals: message.choices }); break;
       case 'forges': set({ forges: message.forges }); break;
-      case 'trustNeeded': if (lastCreate) set({ trustRequest: { cwd: message.cwd, code: message.code, options: lastCreate } }); break;
+      case 'trustNeeded': if (lastCreate) set({ trustRequest: { cwd: message.cwd, code: message.code, options: lastCreate, ...(message.auto ? { auto: message.auto } : {}) } }); break;
       case 'forgotten': {
         const { [message.sessionId]: _removed, ...sessions } = s.sessions;
         const gone = message.sessionId;
@@ -1226,7 +1227,7 @@ export const useSessions = create<CommandPostState>(deferring((set, get) => ({
     const request = get().trustRequest;
     set({ trustRequest: null });
     if (!request || !choice) { set({ awaitingNew: false }); return; }
-    get().createSession({ ...request.options, trust: choice });
+    get().createSession(trustAnswer(request.options, request.cwd, request.auto, choice));
   },
   sendText: (sessionId, text, images, files) => get().send({ t: 'send', sessionId, text, ...(images?.length ? { images } : {}), ...(files?.length ? { files } : {}) }),
   answerPermission: (sessionId, requestId, decision) => {

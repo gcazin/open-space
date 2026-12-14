@@ -154,6 +154,7 @@ export const fr = {
     alreadyOpen: 'Cette conversation est déjà ouverte ici.',
     emptyName: 'Le nom ne peut pas être vide.',
     trustNeeded: 'Ce dossier fait tourner du code à lui : confirme d’abord.',
+    folderChosen: (folder: string, reason: 'name' | 'model') => `Dossier choisi : ${folder} (${reason === 'name' ? 'cité dans le message' : 'choisi par Haiku'}).`,
   },
   /** a session on a branch of its own (server/worktrees.ts) */
   worktree: {

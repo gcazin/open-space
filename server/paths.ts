@@ -94,7 +94,7 @@ const NOT_FOR_CODE = new Set(['Applications', 'Library', 'Movies', 'Music', 'Pic
 /** Folders macOS asks the user's permission to read: offered without looking inside (`projects` -1), so no dialog pops up. On Windows, the system's own Desktop and Documents take their place, wherever they were moved. */
 const PROTECTED = new Set(['Desktop', 'Documents']);
 
-const isProject = (directory: string) => {
+export const isProject = (directory: string) => {
   try { return readdirSync(directory).some((name) => PROJECT_MARKERS.includes(name) || PROJECT_SUFFIXES.some((suffix) => name.endsWith(suffix))); } catch { return false; }
 };
 

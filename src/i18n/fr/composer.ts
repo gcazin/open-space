@@ -89,6 +89,7 @@ export const composer = {
     model: 'Modèle',
     permissions: 'Autorisations',
     start: 'Lancer',
+    autoFolder: (folder: string) => `Auto (sinon ${folder})`,
   },
   folderPicker: {
     title: 'Dossier de la session (laisse vide pour ton dossier par défaut)',
@@ -203,5 +204,7 @@ export const composer = {
     cancel: 'Annuler',
     trustFolder: 'Je lui fais confiance',
     startRestricted: 'Lancer sans ses réglages',
+    autoChosen: (reason: 'name' | 'model') => `Choisi automatiquement : ${reason === 'name' ? 'cité dans ton message' : 'choisi par Haiku d’après ton message'}.`,
+    startFallback: (folder: string) => `Lancer dans ${folder}`,
   },
 };

@@ -20,6 +20,7 @@ import { Accounts } from './accounts.ts';
 import { ACCESS_CHECK_MS, ACCESS_RETRY_MS, accessNews, serveAgain, tailscaleState, type AccessState, type AccessWatch, type TailscaleSeen } from '../shared/access.ts';
 import { createAsideRunner } from './aside.ts';
 import { createTagger } from './auto-tag.ts';
+import { createFolderPicker } from './auto-folder.ts';
 import { createCatalogProbe, createProcessFactory, findClaude, readAccount, readVersion, runAuth, runUpdate } from './claude-process.ts';
 import { loadConfig } from './config.ts';
 import { Crew } from './crew.ts';
@@ -67,7 +68,7 @@ import { modKey, Mods, modsFolder } from './mods.ts';
 import { saveAvatar } from './crew.ts';
 import { appCipher, appPort, vaultPlace } from './app-port.ts';
 import { installFilter } from './playwright-filter.ts';
-import { answerSecrets, installScript, SecretStore, secretsKey } from './secrets.ts';
+import { answerSecrets, installScript, keyPlaceFrom, SecretStore, secretsKey } from './secrets.ts';
 import { accountsBrowserOf, Browsers, browserKey, browserMcpConfig, findChrome, openUserChrome, testerAgents, testerLane, userMcpServers } from './browser.ts';
 import { browserId, keptSitesOf, laneOf, sessionOfBrowser } from '../shared/browser.ts';
 import { maskKnown, redact } from '../shared/redact.ts';
@@ -244,8 +245,7 @@ const secretStore = new SecretStore((sessionId) => sessions.secretsChanged(sessi
   vault,
   place: (sessionId) => {
     const place = sessions.placeOf(sessionId);
-    // a session an agent or a program started gets the box every time, like one of a folder not trusted
-    return place && { name: place.name, project: place.project ?? projectOf(place.cwd), trigger: place.trigger, untrusted: place.untrusted || place.spawned };
+    return place && keyPlaceFrom(place, projectOf);
   },
 });
 keyStores.secretStore = secretStore;
@@ -349,6 +349,9 @@ const sessions = new SessionManager({
   tagger: claude ? createTagger(claude, buildClaudeEnvironment(process.env, config.passthrough)) : null,
   autoTag: () => settings.preferences.autoTag,
   tagRule: () => settings.preferences.autoTagRule,
+  folderPicker: claude ? createFolderPicker(claude, buildClaudeEnvironment(process.env, config.passthrough)) : null,
+  autoFolder: () => settings.preferences.autoFolder,
+  folderRule: () => settings.preferences.autoFolderRule,
   remoteByDefault: () => settings.preferences.remoteByDefault,
   accountsBrowser: () => settings.preferences.accountsBrowser,
   openUserChrome: () => openUserChrome(),
@@ -1055,7 +1058,7 @@ async function handle(message: ClientMessage, send: (message: ServerMessage) => 
         if (takenName) send({ t: 'toast', kind: 'info', text: st.server.nameTaken(takenName, session.name) });
       } catch (error) {
         // the page asks the user, then asks again with their answer (SessionOptions.trust)
-        if (error instanceof TrustNeeded) { send({ t: 'trustNeeded', cwd: error.cwd, code: error.code }); return; }
+        if (error instanceof TrustNeeded) { send({ t: 'trustNeeded', cwd: error.cwd, code: error.code, ...(error.auto ? { auto: error.auto } : {}) }); return; }
         throw error;
       }
       break;
