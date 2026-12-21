@@ -63,7 +63,7 @@ import { homeRelativePath } from '../shared/tag-rules.ts';
 import { UsageLedger } from './usage.ts';
 import { AgentUsage } from './agent-usage.ts';
 import { prepareSounds, soundsFolder } from './sounds.ts';
-import { attachmentsFolder } from './attachments.ts';
+import { attachmentsFolder, saveAttachment } from './attachments.ts';
 import { saveUpload, uploadsFolder } from './uploads.ts';
 import { Messengers } from './messengers.ts';
 import { createTranscriber } from './voice.ts';
@@ -561,6 +561,11 @@ const workers = new Workers({
   drivers: () => Object.fromEntries(workersFound().filter((cli) => workerChosen(cli).on).map((cli) => [cli, workerDrivers[cli]])),
   model: (cli) => workerChosen(cli).model,
   onFinished: refreshUsageOf,
+  imageOrder: () => settings.preferences.providerFallbackOrder,
+  saveImage: (image) => {
+    const name = saveAttachment(attachmentsFolder(config.dataDir), image);
+    return { name, path: path.join(attachmentsFolder(config.dataDir), name), size: Buffer.byteLength(image.data, 'base64') };
+  },
 });
 sessions.attachWorkers(workers);
 const spawnAgent = createAcpProcessFactory({ launches: workerLaunches, client: workerClient, onModels: (cli, models) => { agentModels[cli] = models; modelMemory.set(cli, models); tellWorkerDetails(); }, onLimits: (cli, limits) => { liveLimits[cli] = limits; tellWorkerDetails(); } });
