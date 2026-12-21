@@ -414,7 +414,7 @@ function GeneratedPictures({ item, generated, sessionId, onView }: { item: FeedI
               <span className="cp-picture__actions">
                 <button type="button" className="cp-button" data-size="small" onClick={view}><MaximizeIcon />{words.expand}</button>
                 <a className="cp-button" data-size="small" href={`${src}?name=${encodeURIComponent(file.title)}`} download={file.title}><DownloadIcon />{words.download}</a>
-                <button type="button" className="cp-button" data-size="small" onClick={() => useSessions.getState().sendText(sessionId, words.againText(generated.prompt))}><RefreshIcon />{words.again}</button>
+                <button type="button" className="cp-button" data-size="small" onClick={() => useSessions.getState().sendText(sessionId, words.againText(file.title))}><RefreshIcon />{words.again}</button>
               </span>
             )}
           </figure>

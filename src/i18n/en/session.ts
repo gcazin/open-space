@@ -146,7 +146,7 @@ export const session: Dictionary['session'] = {
       expand: 'Expand',
       download: 'Download',
       again: 'Another version',
-      againText: (prompt: string) => (prompt ? `Make another version of this image: ${prompt}` : 'Make another version of this image.'),
+      againText: (file: string) => `Make another version of the image ${file}.`,
       drawing: (agent: string) => `${agent} is drawing the image`,
       placeholder: 'The image will show here, usually in under a minute',
       failed: (agent: string) => `${agent} generated no image`,

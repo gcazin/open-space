@@ -50,7 +50,7 @@ describe('a session on an ACP agent (AcpProcess)', () => {
     assert.equal(answer.tool_use_result.caption, 'Générée par Codex');
     assert.equal(answer.tool_use_result.attachments.length, 1);
     assert.equal(answer.tool_use_result.attachments[0].isImage, true);
-    assert.match(answer.tool_use_result.attachments[0].path, /open-space-pictures\/[0-9a-f]{64}\.png$/);
+    assert.match(answer.tool_use_result.attachments[0].path, /open-space-pictures-[^/]+\/[0-9a-f]{64}\.png$/);
     assert.deepEqual(answer.tool_use_result.generated, { by: 'codex', prompt: '', width: 1, height: 1 });
   });
 

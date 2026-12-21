@@ -10,6 +10,8 @@ import type { WorkerDriver, WorkerEvent, WorkerRun, WorkerRunOptions, WorkerScop
 
 export const MAX_WORKERS = 3;
 export const REPORT_MAX = 8_000;
+/** how much of an image's description the thread keeps with it (its alt text) */
+const PROMPT_KEPT = 2_000;
 
 const FILES_SHOWN = 30;
 let customName = '';
@@ -251,7 +253,7 @@ export class Workers {
           images.push(saved.path);
           this.recordTo(entry.sessionId, {
             k: 'files', who: 'chef', caption: st.workers.imageCaption(CLI_LABEL[request.worker]),
-            generated: { by: request.worker, prompt: request.task, ...pictureSize(Buffer.from(event.picture.data, 'base64')) },
+            generated: { by: request.worker, prompt: request.task.slice(0, PROMPT_KEPT), ...pictureSize(Buffer.from(event.picture.data, 'base64')) },
             files: [{ title: path.basename(saved.path), stored: saved.name, image: true, size: saved.size }],
           });
         }

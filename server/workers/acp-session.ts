@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -122,6 +122,8 @@ class AcpProcess implements ProcessHandle {
   private modelsTold = '';
   /** where a picture its agent names may be read from (AgentSpec.images); none for an agent that draws nothing */
   private readonly pictureFolders: string[];
+  /** a private folder of its own (mkdtemp, 0700) the pictures it shows are written to before the thread copies them */
+  private pictureDir: Promise<string> | null = null;
 
   constructor(deps: AcpProcessDeps, launch: AcpLaunch, handlers: ProcessHandlers) {
     this.deps = deps;
@@ -441,11 +443,11 @@ class AcpProcess implements ProcessHandle {
     const pictures = await resolvePictures(refs, this.pictureFolders, { timeoutMs: PICTURE_WAIT_MS, stopped: () => this.exitedOnce });
     for (const picture of pictures) {
       const bytes = Buffer.from(picture.data, 'base64');
-      const folder = path.join(os.tmpdir(), 'open-space-pictures');
-      const file = path.join(folder, `${createHash('sha256').update(bytes).digest('hex')}.${picture.mediaType.split('/')[1]}`);
+      let file: string;
       try {
-        await mkdir(folder, { recursive: true, mode: 0o700 });
-        await writeFile(file, bytes, { mode: 0o600 });
+        this.pictureDir ??= mkdtemp(path.join(os.tmpdir(), 'open-space-pictures-'));
+        file = path.join(await this.pictureDir, `${createHash('sha256').update(bytes).digest('hex')}.${picture.mediaType.split('/')[1]}`);
+        await writeFile(file, bytes, { mode: 0o600, flag: 'wx' }).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'EEXIST') throw error; });
       } catch {
         continue;
       }

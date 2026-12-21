@@ -149,7 +149,7 @@ export const session = {
       expand: 'Agrandir',
       download: 'Télécharger',
       again: 'Une autre version',
-      againText: (prompt: string) => (prompt ? `Fais une autre version de cette image : ${prompt}` : 'Fais une autre version de cette image.'),
+      againText: (file: string) => `Fais une autre version de l’image ${file}.`,
       drawing: (agent: string) => `${agent} dessine l’image`,
       placeholder: 'L’image s’affichera ici, en général en moins d’une minute',
       failed: (agent: string) => `${agent} n’a généré aucune image`,
