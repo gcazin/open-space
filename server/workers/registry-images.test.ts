@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ImageUpload, OfficeEvent, WorkerCli, WorkerInfo } from '../../shared/protocol.ts';
+import { type ImageAgentChoice, type ImageUpload, imageOrder, type OfficeEvent, type WorkerCli, type WorkerInfo } from '../../shared/protocol.ts';
 import { type DelegateRequest, type WorkerHost, Workers } from './registry.ts';
 import { allows, createEventQueue } from './run.ts';
 import type { WorkerDriver, WorkerEvent, WorkerRunOptions } from './types.ts';
@@ -10,7 +10,7 @@ const PICTURE: ImageUpload = { mediaType: 'image/png', data: PNG_HEADER.toString
 
 interface Run { cli: WorkerCli; options: WorkerRunOptions; push(event: WorkerEvent): void }
 
-const setup = (options: { clis?: WorkerCli[]; order?: WorkerCli[] } = {}) => {
+const setup = (options: { clis?: WorkerCli[]; order?: WorkerCli[]; chosen?: ImageAgentChoice; relay?: boolean } = {}) => {
   const runs: Run[] = [];
   const driverOf = (cli: WorkerCli): WorkerDriver => ({
     cli,
@@ -41,7 +41,7 @@ const setup = (options: { clis?: WorkerCli[]; order?: WorkerCli[] } = {}) => {
     controlFiles: async () => new Map(),
     now: () => 1000,
     newId: () => `w${++ids}`,
-    imageOrder: () => options.order ?? [],
+    imageOrder: (available) => imageOrder({ providerFallbackOrder: options.order ?? [], imageAgent: options.chosen ?? 'auto', imageRelay: options.relay ?? true }, available),
     saveImage: (image) => {
       saved.push(image);
       return { name: `p${saved.length}.png`, path: `/data/attachments/p${saved.length}.png`, size: 24 };
@@ -119,6 +119,22 @@ describe('an image handed to a worker', () => {
     const files = recorded.find((event) => event.k === 'files');
     assert.equal(files?.k === 'files' && files.generated?.by, 'gemini');
     assert.deepEqual(recorded.at(-1), { k: 'leave', who: 'w1', ok: true, tokens: 0, tools: 0, ms: 0 });
+  });
+
+  it('a chosen agent draws first, and alone when the settings say no relay', async () => {
+    const { workers, runs, sent } = setup({ clis: ['codex', 'gemini'], chosen: 'gemini', relay: false });
+    assert.deepEqual(workers.imageWorkers(), ['gemini']);
+    workers.delegate('s1', image('gemini'));
+    await until(() => runs.length === 1);
+    assert.equal(runs[0].cli, 'gemini');
+    runs[0].push(ended(true, 'rien'));
+    await until(() => sent.length === 1);
+    assert.equal(runs.length, 1, 'no relay to Codex');
+    assert.match(sent[0], /aucune image/);
+  });
+
+  it('a chosen agent hands over to the others when the relay is on', () => {
+    assert.deepEqual(setup({ clis: ['codex', 'gemini', 'opencode'], chosen: 'opencode', relay: true, order: ['gemini'] }).workers.imageWorkers(), ['opencode', 'gemini', 'codex']);
   });
 
   it('a task never hands over: only an image does', async () => {

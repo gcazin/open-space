@@ -1317,3 +1317,6 @@
 .cp-app[data-mode='focus'][data-view] .cp-picture__failed-text { display: flex; flex-direction: column; gap: var(--space-1); }
 .cp-app[data-mode='focus'][data-view] .cp-picture__failed-text strong { color: var(--color-text); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .cp-app[data-mode='focus'][data-view] .cp-picture__frame.cp-skeleton { animation: none; } }
+
+/* a switch another setting fixes (Images: the relay is always on in automatic) */
+.cp-switch:disabled { opacity: 0.45; cursor: default; }

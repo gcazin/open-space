@@ -9,7 +9,7 @@ import type { CodeRepo, TagRules } from './tag-rules.ts';
 import type { AgentRole, AutomataState } from './automata.ts';
 import type { RunEnd, TriggerInput, TriggerRestrict, TriggersState, TriggerTag } from './triggers.ts';
 import type { Agent, LibraryAgent } from './agents.ts';
-import { type WorkerCli, WORKER_CLIS as WORKER_CLI_LIST } from './providers.ts';
+import { type ImageAgentChoice, type WorkerCli, WORKER_CLIS as WORKER_CLI_LIST } from './providers.ts';
 import type { TeamInput, TeamsState, TeamTag } from './teams.ts';
 import type { KeysCard, KeysState, SecretEntry, VaultScope } from './secrets.ts';
 import type { MessengerInput } from './messengers.ts';
@@ -204,7 +204,7 @@ export const isPermissionMode = (value: unknown): value is PermissionMode => PER
 
 /** A sub-agent at work: `id` is the id of the Agent/Task call that started it (the `who` of its events). */
 export interface SubagentInfo { id: string; name: string; type: string; task?: string }
-export { isWorkerCli, PROVIDER_NAMES, providerCan, providerName, WORKER_CLIS, type ProviderCapability, type WorkerCli } from './providers.ts';
+export { IMAGE_AGENTS, type ImageAgentChoice, imageOrder, isWorkerCli, PROVIDER_NAMES, providerCan, providerName, WORKER_CLIS, type ProviderCapability, type WorkerCli } from './providers.ts';
 /**
  * Each agent of shared/providers.ts in the settings: `<cli>Worker`, whether sessions may hand it work or run on it, when its
  * CLI is found; `<cli>Model`, the model it runs on when the session names none ('' for the CLI's own).
@@ -802,6 +802,10 @@ export interface Preferences extends WorkerPreferences {
   providerFallback: boolean;
   /** the agents tried at Claude's limit, first one first */
   providerFallbackOrder: WorkerCli[];
+  /** the agent that draws the pictures Claude is asked for (the generate_image tool), or 'auto': the first of the accounts' order that draws */
+  imageAgent: ImageAgentChoice;
+  /** with a chosen imageAgent: when it makes no picture, the next agent that draws tries (always so in automatic) */
+  imageRelay: boolean;
   /** the agent a new session starts on when the page does not say ('claude' when absent); never a run's, a pipeline's nor create_session's */
   defaultProvider?: WorkerCli | 'claude';
   /** what the custom agent is called wherever a provider shows a name; never changed from a linked device nor by the MCP server */

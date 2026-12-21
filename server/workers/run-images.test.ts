@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { replay } from './acp-replay.ts';
 import { AGENTS, type AgentLaunch, createAcpDriver } from './run.ts';
-import type { WorkerCli } from '../../shared/protocol.ts';
+import { IMAGE_AGENTS, type WorkerCli } from '../../shared/protocol.ts';
 import type { WorkerEvent } from './types.ts';
 
 const CLIENT = { name: 'open-space', version: '0.0.0' };
@@ -60,7 +60,7 @@ describe('an image run (recorded on 2026-12-21)', () => {
   });
 
   it('only Codex, Gemini and OpenCode draw', () => {
-    assert.deepEqual((Object.keys(AGENTS) as WorkerCli[]).filter((cli) => AGENTS[cli].images), ['codex', 'gemini', 'opencode']);
+    assert.deepEqual((Object.keys(AGENTS) as WorkerCli[]).filter((cli) => AGENTS[cli].images), [...IMAGE_AGENTS], 'the agents that draw are the same for the page and the server');
     assert.deepEqual(AGENTS.codex.images?.folders({ CODEX_HOME: '/c' }), ['/c/generated_images']);
   });
 });

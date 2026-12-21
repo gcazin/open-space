@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { type ImageUpload, isWorkerCli, type OfficeEvent, WORKER_CLIS, PROVIDER_NAMES, providerName, type WorkerCli, type WorkerInfo, type WorkerKind } from '../../shared/protocol.ts';
+import { type ImageUpload, isWorkerCli, type OfficeEvent, PROVIDER_NAMES, providerName, type WorkerCli, type WorkerInfo, type WorkerKind } from '../../shared/protocol.ts';
 import { st } from '../i18n/index.ts';
 import { isGitRef } from './git.ts';
 import { imageAgents } from './agents.ts';
@@ -41,8 +41,8 @@ export interface WorkersDeps {
   onFinished?: (cli: WorkerCli) => void;
   /** keeps a picture a worker generated: its name under /attachments/ (the thread shows it) and its path on disk (the report gives it) */
   saveImage?: (image: ImageUpload) => { name: string; path: string; size: number };
-  /** the agents an image run tries, first one first (Preferences.providerFallbackOrder); then the others that draw */
-  imageOrder?: () => readonly WorkerCli[];
+  /** the agents an image run tries, first one first, of the available ones (shared/providers.ts imageOrder); by default the agents that draw in their usual order */
+  imageOrder?: (available: readonly WorkerCli[]) => WorkerCli[];
 }
 
 export interface DelegateRequest { worker: WorkerCli; kind: WorkerKind; task: string; model?: string; scope: WorkerScope }
@@ -134,9 +134,8 @@ export class Workers {
 
   /** The available agents that draw, in the order an image run tries them. */
   imageWorkers(): WorkerCli[] {
-    const order = [...(this.deps.imageOrder?.() ?? []), ...WORKER_CLIS];
-    const available = this.available();
-    return imageAgents(order.filter((cli, index) => order.indexOf(cli) === index && available.includes(cli)));
+    const available = imageAgents(this.available());
+    return (this.deps.imageOrder?.(available) ?? available).filter((cli) => available.includes(cli));
   }
 
   delegate(sessionId: string, request: DelegateRequest): { id: string; name: string } | { error: string } {
