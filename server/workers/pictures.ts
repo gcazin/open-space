@@ -1,7 +1,6 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { ImageType, ImageUpload } from '../../shared/protocol.ts';
-import { IMAGE_EXTENSIONS } from '../attachments.ts';
 import { asJson, asString } from '../json.ts';
 
 /** The largest picture Atrium takes from an agent, as OpenCode caps its own inputs. */
@@ -11,6 +10,9 @@ export const PICTURE_MAX_BYTES = 20 * 1024 * 1024;
 export const PICTURE_WAIT_MS = 5 * 60_000;
 
 const PICTURE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif'] as const;
+
+/** The picture types the thread shows (attachments.ts IMAGE_EXTENSIONS, not imported: it would close a cycle through session-log.ts). */
+const PICTURE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] satisfies readonly ImageType[];
 
 /**
  * Where a picture an agent made is: its bytes (an ACP image block, codex-acp's `rawOutput.result`), a file it saved,
@@ -79,7 +81,7 @@ export function callPictures(call: CallParts, output = ''): PictureRef[] {
   const found: PictureRef[] = [];
   for (const each of call.content ?? []) {
     const block = asJson(asJson(each).content);
-    if (block.type === 'image' && Object.hasOwn(IMAGE_EXTENSIONS, asString(block.mimeType))) {
+    if (block.type === 'image' && PICTURE_TYPES.includes(asString(block.mimeType))) {
       const data = pictureOfBase64(asString(block.data));
       if (data) found.push({ data });
     }
